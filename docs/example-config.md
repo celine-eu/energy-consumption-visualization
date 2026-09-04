@@ -64,7 +64,6 @@ channels:
           chart_title: Outdoor temperature
           chart_label: temperature
           chart_unit: °C
-          chart_resample_bin_width: 3h
           chart_resample_method: mean
           chart_time_zone: FI
           chart_dpi: 110
