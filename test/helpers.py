@@ -103,7 +103,6 @@ def make_compare_against_config(**overrides) -> CompareAgainstConfig:
         chart_slot='slot3',
         chart_label='Outdoor',
         chart_unit='C',
-        chart_resample_bin_width=timedelta(hours=1),
         chart_resample_method='mean',
         chart_time_zone='FI',
         chart_dpi=80,

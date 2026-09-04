@@ -1,15 +1,53 @@
 """Tests for compare series logic and SVG/PNG smoke render."""
 from datetime import timedelta
 
+import matplotlib.pyplot as plt
 import pandas as pd
 import pytest
 
 from energy_consumption_visualization.postprocess.compare import (
     _build_extra_series,
     _build_measurement_series,
+    _plot_series,
     compare,
 )
 from test.helpers import make_samples
+
+
+def test_plot_series_applies_main_xlim_to_extra(compare_config, start_time):
+    extra_configs = {a.history_provider.dp_name: a for a in compare_config.compare_against}
+    main = _build_measurement_series(
+        'heat',
+        'site_a',
+        make_samples(start_time, [1.0, 2.0, 3.0, 4.0], step=timedelta(hours=1)),
+        compare_config,
+    )
+    extra = _build_extra_series(
+        {'outdoor_temp': make_samples(start_time, [5.0, 6.0], step=timedelta(hours=1))},
+        extra_configs,
+        target_index=pd.DatetimeIndex(main.index),
+        bin_width=compare_config.chart_resample_bin_width,
+    )['outdoor_temp']
+
+    fig_main, ax_main = plt.subplots()
+    xlim = _plot_series(
+        ax_main, fig_main, main, compare_config, compare_config.chart_resample_bin_width,
+    )
+    fig_extra, ax_extra = plt.subplots()
+    extra_xlim = _plot_series(
+        ax_extra, fig_extra, extra, compare_config.compare_against[0],
+        compare_config.chart_resample_bin_width,
+    )
+    fig_aligned, ax_aligned = plt.subplots()
+    aligned_xlim = _plot_series(
+        ax_aligned, fig_aligned, extra, compare_config.compare_against[0],
+        compare_config.chart_resample_bin_width,
+        xlim=xlim,
+    )
+    plt.close('all')
+
+    assert extra_xlim != pytest.approx(xlim)
+    assert aligned_xlim == pytest.approx(xlim)
 
 
 def test_build_measurement_series_empty_samples(compare_config, start_time):
@@ -31,9 +69,35 @@ def test_build_extra_series_keyed_by_dp_name(compare_config, start_time):
         'missing': [],
     }
     extra_configs['missing'] = extra_configs['outdoor_temp']
-    series = _build_extra_series(histories, extra_configs)
+    target_index = pd.DatetimeIndex([start_time, start_time + timedelta(hours=1)])
+    series = _build_extra_series(
+        histories,
+        extra_configs,
+        target_index=target_index,
+        bin_width=compare_config.chart_resample_bin_width,
+    )
     assert set(series) == {'outdoor_temp'}
     assert list(series['outdoor_temp'].values) == pytest.approx([5.0, 6.0])
+
+
+def test_build_extra_series_aligns_to_main_index(compare_config, start_time):
+    extra_configs = {a.history_provider.dp_name: a for a in compare_config.compare_against}
+    main = _build_measurement_series(
+        'heat',
+        'site_a',
+        make_samples(start_time, [1.0, 2.0, 3.0, 4.0], step=timedelta(hours=1)),
+        compare_config,
+    )
+    extra = _build_extra_series(
+        {'outdoor_temp': make_samples(start_time, [5.0, 6.0], step=timedelta(hours=1))},
+        extra_configs,
+        target_index=pd.DatetimeIndex(main.index),
+        bin_width=compare_config.chart_resample_bin_width,
+    )['outdoor_temp']
+
+    assert extra.index.equals(main.index)
+    assert list(extra.values[:2]) == pytest.approx([5.0, 6.0])
+    assert extra.isna().tolist() == [False, False, True, True]
 
 
 def test_compare_skips_empty_site_series(compare_config, start_time, tmp_path):

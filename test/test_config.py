@@ -3,8 +3,9 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from dataclasses import fields
 
-from energy_consumption_visualization.config import ChannelConfig
+from energy_consumption_visualization.config import ChannelConfig, CompareAgainstConfig
 from test.helpers import TEMPLATE_SVG
 
 
@@ -43,7 +44,6 @@ def _compare_against_dict(**overrides) -> dict:
         'chart_title': 'Outdoor',
         'chart_label': 'Temp',
         'chart_unit': 'C',
-        'chart_resample_bin_width': '3h',
         'chart_resample_method': 'mean',
         'chart_time_zone': 'FI',
         'chart_dpi': 110,
@@ -103,6 +103,10 @@ def test_load_channel_configs_production_shape():
     assert config.ranking_config.chart_resample_bin_width == timedelta(hours=1)
     assert config.ranking_config.apartments_by_site['site_a'] == 10
     assert config.compare_config is not None
+    assert config.compare_config.chart_resample_bin_width == timedelta(hours=1)
+    assert 'chart_resample_bin_width' not in {
+        field.name for field in fields(CompareAgainstConfig)
+    }
     assert len(config.compare_config.compare_against) == 1
     assert config.compare_config.compare_against[0].history_provider.dp_name == 'outdoor_temp'
     assert config.history_provider.retry_n == 0
@@ -171,3 +175,15 @@ def test_ranking_load_requires_existing_template(tmp_path: Path):
     )
     with pytest.raises(FileNotFoundError):
         ChannelConfig.load_channel_configs({'heat': entry})
+
+
+def test_compare_against_ignores_resample_bin_width():
+    against = _compare_against_dict(chart_resample_bin_width='6h')
+    entry = _channel_entry(
+        TEMPLATE_SVG,
+        compare=_compare_dict(TEMPLATE_SVG, against=[against]),
+    )
+    config = ChannelConfig.load_channel_configs({'heat': entry})[0]
+    assert config.compare_config is not None
+    assert config.compare_config.chart_resample_bin_width == timedelta(hours=1)
+    assert not hasattr(config.compare_config.compare_against[0], 'chart_resample_bin_width')
