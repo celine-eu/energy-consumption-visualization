@@ -36,6 +36,14 @@ def test_build_extra_series_keyed_by_dp_name(compare_config, start_time):
     assert list(series['outdoor_temp'].values) == pytest.approx([5.0, 6.0])
 
 
+def test_compare_skips_empty_site_series(compare_config, start_time, tmp_path):
+    extra = {'outdoor_temp': make_samples(start_time, [-2.0, -1.0])}
+    compare('heat', 'site_a', [], extra, compare_config, start_time)
+
+    assert list(tmp_path.rglob('*.svg')) == []
+    assert list(tmp_path.rglob('*.png')) == []
+
+
 def test_compare_smoke_writes_svg_and_png(compare_config, start_time, tmp_path):
     samples = make_samples(start_time, [10.0, 12.0, 8.0, 9.0])
     extra = {'outdoor_temp': make_samples(start_time, [-2.0, -1.0, 0.0, 1.0])}

@@ -32,6 +32,11 @@ def compare(
     LOGGER.info(f'processing comparison at {processing_date.strftime("%Y-%m-%d %H:%M:%S")}')
 
     site_series = _build_measurement_series(measurement, site_id, samples, config)
+    if site_series.empty:
+        LOGGER.warning(
+            f'skipping comparison for {measurement!r}/site_id={site_id!r}: empty series'
+        )
+        return
 
     extra_configs = {a.history_provider.dp_name: a for a in config.compare_against}
     extra_series = _build_extra_series(extra_histories, extra_configs)
@@ -232,6 +237,11 @@ def _render_site_comparison(
     _embed_chart(template, site_series, config, *chart_dimensions)
 
     for dp_name, series in extra_series.items():
+        if series.empty:
+            LOGGER.warning(
+                f'skipping extra series {dp_name!r} for {measurement!r}/site={site_id!r}: empty series'
+            )
+            continue
         extra_config = extra_configs[dp_name]
         extra_chart_dimensions = template.get_slot_dimensions(extra_config.chart_slot)
         LOGGER.debug(f'adding extra to template with dimensions: {extra_chart_dimensions}')
