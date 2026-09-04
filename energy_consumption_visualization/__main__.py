@@ -11,12 +11,18 @@ from .util import load_redis_connection_pool
 
 
 def run_service(config: dict, one_shot: bool = False) -> None:
+    """
+    Run the service. This is the main entry point for the service.
+    """
+    # Load the Redis connection pool.
     redis_pool = load_redis_connection_pool(redis_config=config['redis'])
+    # Load the channel configurations.
     channel_configs = ChannelConfig.load_channel_configs(config['channels'])
-
+    # Create the history provider.
     history_provider = HistoryProvider(config['timescale'])
+    # Create the stop event.
     stop_event = threading.Event()
-
+    # Create the channels.
     channels = [
         Channel(
             config=channel_config,
@@ -35,10 +41,12 @@ def run_service(config: dict, one_shot: bool = False) -> None:
     for channel in channels:
         if one_shot:
             try:
+                # Process the channel once (one-shot mode)
                 channel.process_once()
             except Exception as exc:
                 LOGGER.exception(f'Processing failed for {channel.name}: {exc}')
         else:
+            # Start the channel (service mode)
             channel.start()
 
     if one_shot:

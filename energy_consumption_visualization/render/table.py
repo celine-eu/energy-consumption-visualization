@@ -51,11 +51,18 @@ class Table(SvgElement):
         return self._slot_id
 
     def highlight_row(self, row_index: int, color: str) -> None:
-        """Update an existing body row: highlight fill and bold text."""
+        """
+        Update an existing body row: highlight fill and bold text.
+        """
+        # Get the group for the body row.
         group = self._body_row_group(self.element, row_index)
+        # Calculate the y-coordinate for the row.
         y = self._header_h + row_index * self._body_rh
+        # Get the rect tag.
         rect_tag = f"{{{SVG_NS}}}rect"
+        # Get the rects for the row.
         rects = [el for el in group if el.tag == rect_tag]
+        # If there are rects, set the fill color.
         if rects:
             rects[0].set("fill", color)
         else:
@@ -70,18 +77,27 @@ class Table(SvgElement):
             t.set("font-weight", "bold")
 
     def place_emoji_in_row(self, row_index: int, path: Path) -> None:
-        """Place an emoji at the right edge of a body row, padded from the edge."""
+        """
+        Place an emoji at the right edge of a body row, padded from the edge.
+        """
+        # Get the group for the body row.
         group = self._body_row_group(self.element, row_index)
+        # Calculate the size of the emoji.
         size = self._body_rh * _EMOJI_ROW_HEIGHT_FACTOR
         x = self._width - self._pad - size
         y = self._header_h + (row_index + 0.5) * self._body_rh
+        # Add the emoji to the group.
         self._add_emoji(group, path, x, y, size)
 
     def _body_row_group(self, root: etree._Element, row_index: int) -> etree._Element:
-        """Return the ``<g>`` for a body row index."""
+        """
+        Return the ``<g>`` for a body row index.
+        """
+        # Get the matches for the body row.
         matches = root.xpath("//*[@id=$i]", i=f"body-row-{row_index}")
         if not matches:
             raise ValueError(f"body row {row_index} not found in table")
+        # Return the first match.
         return matches[0]
 
     def _make_table_svg(
@@ -161,22 +177,31 @@ class Table(SvgElement):
         return root
 
     def _resolved_col_widths(self, ncol: int) -> list[float]:
-        """Pixel widths from relative ``col_widths`` weights (equal if omitted)."""
+        """
+        Pixel widths from relative ``col_widths`` weights (equal if omitted).
+        """
+        # If the column widths are not provided, use equal weights.
         if self._col_widths is None:
             weights = [1.0] * ncol
         else:
+            # If the column widths are provided, check if the number of columns is correct.
             if len(self._col_widths) != ncol:
                 raise ValueError(
                     f"col_widths length {len(self._col_widths)} != number of columns {ncol}"
                 )
+            # Get the weights.
             weights = list(self._col_widths)
+        # Calculate the total weight.
         total = sum(weights)
         if total <= 0:
             raise ValueError("col_widths must sum to a positive value")
+        # Calculate the column widths.
         return [self._width * w / total for w in weights]
 
     def _col_x0(self, widths: list[float]) -> list[float]:
-        """Left edge of each column from column widths."""
+        """
+        Left edge of each column from column widths.
+        """
         x0 = [0.0]
         for w in widths[:-1]:
             x0.append(x0[-1] + w)

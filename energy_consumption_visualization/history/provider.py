@@ -56,6 +56,7 @@ class HistoryProvider:
         (``retry_n=0`` disables retries), waiting ``retry_wait_s`` seconds
         between attempts.
         """
+        # Fetch the history.
         samples = self._fetch_history(
             dp_name,
             start,
@@ -65,6 +66,7 @@ class HistoryProvider:
             dp_data_provider,
             dp_unit,
         )
+        # If the query returns no samples, retry up to ``retry_n`` times.
         for remaining in range(retry_n, 0, -1):
             if samples:
                 break
@@ -96,6 +98,7 @@ class HistoryProvider:
             dp_unit: str | None = None,
         ) -> List[Sample]:
         try:
+            # Get the value query.
             value_query = self._get_query(
                 UnitemporalDoubleDetails,
                 dp_name,
@@ -106,6 +109,7 @@ class HistoryProvider:
                 start,
                 end,
             )
+            # Get the quality query.
             quality_query = self._get_quality_query(
                 f'{dp_name}_quality',
                 dp_location_code,
@@ -116,7 +120,9 @@ class HistoryProvider:
                 end,
             )
             with self.db_:
+                # Fetch the qualities.
                 qualities = self._fetch_qualities(quality_query)
+                # Create the samples and return them.
                 return [
                     Sample(
                         timestamp=valid_time,
@@ -146,27 +152,36 @@ class HistoryProvider:
         """
         Create a query for the given details model and datapoint identity.
         """
+        # Create the data point conditions.
         dp_conditions = [DataPoint.name == dp_name]
         if dp_location_code is not None:
+            # Add the location code condition.
             dp_conditions.append(DataPoint.location_code == dp_location_code)
         if dp_device_id is not None:
+            # Add the device id condition.
             dp_conditions.append(DataPoint.device_id == dp_device_id)
         if dp_data_provider is not None:
+            # Add the data provider condition.
             dp_conditions.append(DataPoint.data_provider == dp_data_provider)
         if dp_unit is not None:
+            # Add the unit condition.
             dp_conditions.append(DataPoint.unit == dp_unit)
 
+        # Create the data point subquery.
         dp_subquery = DataPoint.select(DataPoint.id).where(*dp_conditions)
 
+        # Create the query.
         query = details_model.select(
             details_model.valid_time,
             details_model.value,
         ).where(details_model.dp_id.in_(dp_subquery))
 
         if start is not None:
+            # Add the start time condition.
             query = query.where(details_model.valid_time >= start)
 
         if end is not None:
+            # Add the end time condition.
             query = query.where(details_model.valid_time <= end)
 
         return query
@@ -184,27 +199,36 @@ class HistoryProvider:
         """
         Query the companion quality series, projecting ``value->>'quality'`` as text.
         """
+        # Create the data point conditions.
         dp_conditions = [DataPoint.name == dp_name]
         if dp_location_code is not None:
+            # Add the location code condition.
             dp_conditions.append(DataPoint.location_code == dp_location_code)
         if dp_device_id is not None:
+            # Add the device id condition.
             dp_conditions.append(DataPoint.device_id == dp_device_id)
         if dp_data_provider is not None:
+            # Add the data provider condition.
             dp_conditions.append(DataPoint.data_provider == dp_data_provider)
         if dp_unit is not None:
+            # Add the unit condition.
             dp_conditions.append(DataPoint.unit == dp_unit)
 
+        # Create the data point subquery.
         dp_subquery = DataPoint.select(DataPoint.id).where(*dp_conditions)
 
+        # Create the query.
         query = UnitemporalJsonbDetails.select(
             UnitemporalJsonbDetails.valid_time,
             SQL("value->>'quality'"),
         ).where(UnitemporalJsonbDetails.dp_id.in_(dp_subquery))
 
         if start is not None:
+            # Add the start time condition.
             query = query.where(UnitemporalJsonbDetails.valid_time >= start)
 
         if end is not None:
+            # Add the end time condition.
             query = query.where(UnitemporalJsonbDetails.valid_time <= end)
 
         return query
@@ -215,13 +239,18 @@ class HistoryProvider:
         """
         qualities: dict[datetime, Quality] = {}
         for valid_time, raw_value in query.tuples():
+            # Parse the quality.
             quality = self._parse_quality(raw_value)
+            # If the quality is not None, add it to the dictionary.
             if quality is not None:
                 qualities[valid_time] = quality
         return qualities
 
     @staticmethod
     def _parse_quality(raw_value) -> Quality | None:
+        """
+        Parse the quality from the raw value.
+        """
         if raw_value is None:
             return None
         if isinstance(raw_value, (bytes, bytearray, memoryview)):
@@ -230,7 +259,7 @@ class HistoryProvider:
             try:
                 raw_value = json.loads(raw_value)
             except json.JSONDecodeError:
-                # Already a bare quality label (e.g. from value->>'quality').
+                # Already a bare quality label?
                 if raw_value in _VALID_QUALITIES:
                     return raw_value  # type: ignore[return-value]
                 return None

@@ -42,12 +42,15 @@ class MultiStreamSource:
         Blocking XREAD across all site streams. Returns site_id -> new samples
         (empty dict on timeout / no data).
         """
+        # Read the entries from the streams.
         response = self._client.xread(
             streams=self._last_ids, block=block_ms, count=count
         )
+        # If there are no responses, return an empty dictionary.
         if not response:
             return {}
 
+        # Store the samples by site.
         by_site: dict[str, list[Sample]] = {}
         for stream_name, entries in response:
             site_id = self._site_by_stream.get(stream_name)
@@ -75,8 +78,14 @@ class MultiStreamSource:
 
     @staticmethod
     def _parse_entry(fields: dict) -> list[Sample]:
+        """
+        Parse the entry from the fields.
+        """
+        # Parse the valid time.
         times = json.loads(fields['valid_time'])
+        # Parse the values.
         values = json.loads(fields['value'])
+        # Parse the qualities.
         qualities = json.loads(fields.get('quality', '[]'))
 
         if not isinstance(times, list):
@@ -91,14 +100,20 @@ class MultiStreamSource:
                 f'valid_time/value length mismatch: {len(times)} vs {len(values)}'
             )
 
+        # Create the samples.
         samples = []
         for i, (raw_time, raw_value) in enumerate(zip(times, values)):
+            # Parse the timestamp.
             timestamp = datetime.datetime.fromisoformat(raw_time)
+            # If the timestamp is not timezone-aware, set the timezone to UTC.
             if timestamp.tzinfo is None:
                 timestamp = timestamp.replace(tzinfo=datetime.timezone.utc)
             else:
+                # If the timestamp is timezone-aware, convert it to UTC.
                 timestamp = timestamp.astimezone(datetime.timezone.utc)
+            # Get the quality.
             quality = qualities[i] if i < len(qualities) else 'measured'
+            # Add the sample to the list.
             samples.append(
                 Sample(timestamp=timestamp, value=float(raw_value), quality=quality)
             )

@@ -12,6 +12,7 @@ from .render.colors import *
 if typing.TYPE_CHECKING:
     from .config import OutputConfig
 
+# Duration units used in the configuration
 __DURATION_UNITS = {
     'ms': datetime.timedelta(milliseconds=1),
     's': datetime.timedelta(seconds=1),
@@ -21,6 +22,7 @@ __DURATION_UNITS = {
     'w': datetime.timedelta(weeks=1),
 }
 
+# Pattern to parse duration strings
 __DURATION_PATTERN = re.compile(
     r'^\s*(\d+(?:\.\d+)?)\s*('
     + '|'.join(sorted(__DURATION_UNITS, key=len, reverse=True))
@@ -89,7 +91,7 @@ def get_color(color_name: str) -> str:
 
 
 def get_as_list(value: str | typing.Sequence[str] | typing.Any) -> list[str]:
-    """Get the output path as a list of strings."""
+    """Convert value to a list of strings."""
     if isinstance(value, str):
         return [value]
     elif isinstance(value, list):
@@ -133,6 +135,7 @@ def load_redis_connection_pool(redis_config: dict) -> redis.ConnectionPool:
     """
     Parses the configuration and instantiates the Redis connection pool
     """
+    # Parse the Redis configuration
     host = redis_config['host']
     port = redis_config['port']
     db = redis_config['db']
@@ -144,6 +147,7 @@ def load_redis_connection_pool(redis_config: dict) -> redis.ConnectionPool:
     else:
         pool = redis.ConnectionPool(host=host, port=port, db=db, decode_responses=True)
 
+    # Create the Redis client
     client = redis.Redis(connection_pool=pool)
     client.ping()  # Will raise an exception in case a connection error occurs
     LOGGER.info(f'Redis connection to {host}:{port} using db {db} is alive.')

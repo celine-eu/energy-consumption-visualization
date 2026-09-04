@@ -13,12 +13,18 @@ from playhouse.postgres_ext import BinaryJSONField
 DB_PROXY = DatabaseProxy()
 
 class BaseModel(Model):
+    """
+    Base model for all models.
+    """
     class Meta:
         database = DB_PROXY
         schema = "public"
 
 
 class DataPoint(BaseModel):
+    """
+    Data point model for simple data types.
+    """
     id = AutoField()
     name = CharField(max_length=128)
     location_code = CharField(max_length=128)
@@ -31,6 +37,9 @@ class DataPoint(BaseModel):
 
 
 class UnitemporalDoubleDetails(BaseModel):
+    """
+    Unitemporal double details model for simple data types.
+    """
     dp_id = IntegerField()
     valid_time = DateTimeField()
     value = FloatField(null=True)
@@ -41,6 +50,9 @@ class UnitemporalDoubleDetails(BaseModel):
 
 
 class UnitemporalJsonbDetails(BaseModel):
+    """
+    Unitemporal JSONB details model for complex data types.
+    """
     dp_id = IntegerField()
     valid_time = DateTimeField()
     value = BinaryJSONField(null=True)
