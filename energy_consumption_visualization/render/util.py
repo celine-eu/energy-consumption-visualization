@@ -1,39 +1,10 @@
 import matplotlib
 import matplotlib.pyplot as plt
 import pytz
-import re
 import warnings
 from datetime import datetime, timedelta,timezone
 from functools import lru_cache
 from pathlib import Path
-
-__DURATION_UNITS = {
-    'ms': timedelta(milliseconds=1),
-    's': timedelta(seconds=1),
-    'm': timedelta(minutes=1),
-    'h': timedelta(hours=1),
-    'd': timedelta(days=1),
-    'w': timedelta(weeks=1),
-}
-
-__DURATION_PATTERN = re.compile(
-    r'^\s*(\d+(?:\.\d+)?)\s*('
-    + '|'.join(sorted(__DURATION_UNITS, key=len, reverse=True))
-    + r')\s*$'
-)
-
-def parse_duration(value: str) -> timedelta:
-    """
-    Converts duration strings ('30s', '1m', '15m', '12h') to timedelta.
-    Bare numbers are interpreted as seconds.
-    """
-    if isinstance(value, str):
-        match = __DURATION_PATTERN.match(value)
-        if match:
-            amount, unit = match.groups()
-            return float(amount) * __DURATION_UNITS[unit]
-
-    raise ValueError(f'Invalid duration: {value!r}')
 
 def get_local_timezone(country_code: str, utc_dt: datetime) -> pytz.tzinfo.BaseTzInfo:
     """
@@ -49,12 +20,14 @@ def get_local_timezone(country_code: str, utc_dt: datetime) -> pytz.tzinfo.BaseT
     else:
         utc_dt = utc_dt.astimezone(timezone.utc)
 
+    # Get the timezone names for the country code.
     zone_names = pytz.country_timezones.get(country_code.upper())
     if not zone_names:
         raise ValueError(f"No timezones found for country code '{country_code}'")
     if 1 < len(zone_names):
         warnings.warn(f"Multiple timezones found for country code '{country_code}': Using '{zone_names[0]}'")
 
+    # Return the timezone object for the first timezone name.
     return pytz.timezone(zone_names[0])
 
 def subplots(width_px: int, height_px: int, dpi: float, **kwargs) -> tuple[plt.Figure, plt.Axes]:
