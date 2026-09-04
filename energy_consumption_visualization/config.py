@@ -24,7 +24,6 @@ class ChartConfig:
     chart_slot: str
     chart_label: str
     chart_unit: str
-    chart_resample_bin_width: datetime.timedelta
     chart_resample_method: str
     chart_time_zone: str
     chart_dpi: int
@@ -55,6 +54,7 @@ class TitleConfig:
 
 @dataclasses.dataclass(frozen=True)
 class RankingConfig(TitleConfig, ChartConfig, OutputConfig):
+    chart_resample_bin_width: datetime.timedelta
     template_path: pathlib.Path
     site_map: dict[str, str]
     apartments_by_site: dict[str, int]
@@ -155,7 +155,6 @@ class CompareAgainstConfig(ChartConfig):
                 chart_title=compare_against_config['chart_title'],
                 chart_label=compare_against_config['chart_label'],
                 chart_unit=compare_against_config['chart_unit'],
-                chart_resample_bin_width=parse_duration(compare_against_config['chart_resample_bin_width']),
                 chart_resample_method=compare_against_config['chart_resample_method'],
                 chart_time_zone=compare_against_config['chart_time_zone'],
                 chart_dpi=int(compare_against_config['chart_dpi']),
@@ -178,6 +177,7 @@ class CompareAgainstConfig(ChartConfig):
 
 @dataclasses.dataclass(frozen=True)
 class CompareConfig(TitleConfig, ChartConfig, OutputConfig):
+    chart_resample_bin_width: datetime.timedelta
     site_map: dict[str, str]
     compare_against: list[CompareAgainstConfig]
     compare_font_size: float

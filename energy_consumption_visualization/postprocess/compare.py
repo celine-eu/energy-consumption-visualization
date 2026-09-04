@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import shutil
 
@@ -39,7 +40,12 @@ def compare(
         return
 
     extra_configs = {a.history_provider.dp_name: a for a in config.compare_against}
-    extra_series = _build_extra_series(extra_histories, extra_configs)
+    extra_series = _build_extra_series(
+        extra_histories,
+        extra_configs,
+        target_index=pd.DatetimeIndex(site_series.index),
+        bin_width=config.chart_resample_bin_width,
+    )
 
     _apply_common_plot_style(config)
 
@@ -48,21 +54,29 @@ def compare(
 def _samples_to_series(
         samples: list[Sample],
         config: ChartConfig,
+        bin_width: timedelta,
+        target_index: pd.DatetimeIndex | None = None,
     ) -> pd.Series:
     """Convert the samples to a pandas series."""
     df = pd.DataFrame([Sample.to_dict(s, include_quality=False) for s in samples])
     df.set_index('timestamp', inplace=True)
     df.sort_index(inplace=True)
 
-    bin_width = config.chart_resample_bin_width
     method = config.chart_resample_method
+    if target_index is not None and len(target_index) > 0:
+        return (
+            df.resample(bin_width, origin=target_index[0])
+            .agg(method)['value']
+            .reindex(target_index)
+        )  # type: ignore[return-value]
+
     return df.resample(bin_width).agg(method)['value']  # type: ignore[return-value]
 
 def _build_measurement_series(
         measurement: str,
         site_id: str,
         samples: list[Sample],
-        config: ChartConfig,
+        config: CompareConfig,
     ) -> pd.Series:
     """Build the series for the site."""
     samples.sort(key=lambda s: s.timestamp)
@@ -78,13 +92,17 @@ def _build_measurement_series(
         return pd.Series()
 
     # Convert the samples to a pandas series
-    return _samples_to_series(samples, config)
+    series = _samples_to_series(samples, config, config.chart_resample_bin_width)
+    series.rename(measurement, inplace=True)
+    return series
 
 def _build_extra_series(
         histories: dict[str, list[Sample]],
         extra_configs: dict[str, CompareAgainstConfig],
+        target_index: pd.DatetimeIndex,
+        bin_width: timedelta,
     ) -> dict[str, pd.Series]:
-    """Build the series for the comparison."""
+    """Build the series for the comparison on the main series bin grid."""
     series: dict[str, pd.Series] = {}
     # Iterate over all sites in the histories
     for name, samples in histories.items():
@@ -101,8 +119,11 @@ def _build_extra_series(
             )
             continue
 
-        # Convert the samples to a pandas series
-        series[name] = _samples_to_series(samples, extra_configs[name])
+        # Convert the samples to a pandas series on the main bin grid
+        series[name] = _samples_to_series(
+            samples, extra_configs[name], bin_width, target_index=target_index,
+        )
+        series[name].rename(name, inplace=True)
     return series
 
 def _to_mpl_dates(
@@ -130,12 +151,14 @@ def _plot_series(
         fig: plt.Figure,
         series: pd.Series,
         config: ChartConfig,
-    ) -> None:
-    """Plot the series data."""
+        bin_width: timedelta,
+        xlim: tuple[float, float] | None = None,
+    ) -> tuple[float, float]:
+    """Plot the series data. Extra plots pass xlim from the main series."""
     # Calculate the resample bin width in hours
-    resample_bin_width_hours = config.chart_resample_bin_width.total_seconds() / 3600
+    resample_bin_width_hours = bin_width.total_seconds() / 3600
     # Calculate the bin shift
-    bin_shift = config.chart_resample_bin_width / 2
+    bin_shift = bin_width / 2
 
     # Convert the site series and median index to matplotlib dates
     sts = _to_mpl_dates(pd.DatetimeIndex(series.index), config.chart_time_zone, bin_shift)
@@ -162,12 +185,19 @@ def _plot_series(
     ax.xaxis.label.set_color(config.chart_text_color)
 
     if config.chart_autoscale_factor:
-        bf = 1. - config.chart_autoscale_factor
-        tf = 1. + config.chart_autoscale_factor
-        ax.set_ylim(bottom=bf*float(series.values.min()), top=tf*float(series.values.max()))
+        y_min = float(np.nanmin(series.values))
+        y_max = float(np.nanmax(series.values))
+        if np.isfinite(y_min) and np.isfinite(y_max):
+            bf = 1. - config.chart_autoscale_factor
+            tf = 1. + config.chart_autoscale_factor
+            ax.set_ylim(bottom=bf * y_min, top=tf * y_max)
 
     if config.chart_title:
         fig.suptitle(config.chart_title, color=config.chart_title_color)
+
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    return ax.get_xlim()
 
 def _embed_chart(
         template: Template,
@@ -175,14 +205,17 @@ def _embed_chart(
         config: ChartConfig,
         width_px: int,
         height_px: int,
-    ) -> None:
+        bin_width: timedelta,
+        xlim: tuple[float, float] | None = None,
+    ) -> tuple[float, float]:
     """Embed the plot into the template."""
     # Create the plot
     fig, ax = subplots(width_px, height_px, dpi=config.chart_dpi)
     # Plot the site series
-    _plot_series(ax, fig, site_series, config)
+    applied_xlim = _plot_series(ax, fig, site_series, config, bin_width, xlim=xlim)
     # Embed the plot into the template
     template.embed(Figure(fig, config.chart_slot))
+    return applied_xlim
 
 def _embed_title(
         template: Template,
@@ -234,7 +267,10 @@ def _render_site_comparison(
     # Embed the main into the template
     chart_dimensions = template.get_slot_dimensions(config.chart_slot)
     LOGGER.debug(f'adding chart to template with dimensions: {chart_dimensions}')
-    _embed_chart(template, site_series, config, *chart_dimensions)
+    xlim = _embed_chart(
+        template, site_series, config, *chart_dimensions,
+        bin_width=config.chart_resample_bin_width,
+    )
 
     for dp_name, series in extra_series.items():
         if series.empty:
@@ -245,7 +281,11 @@ def _render_site_comparison(
         extra_config = extra_configs[dp_name]
         extra_chart_dimensions = template.get_slot_dimensions(extra_config.chart_slot)
         LOGGER.debug(f'adding extra to template with dimensions: {extra_chart_dimensions}')
-        _embed_chart(template, series, extra_config, *extra_chart_dimensions)
+        _embed_chart(
+            template, series, extra_config, *extra_chart_dimensions,
+            bin_width=config.chart_resample_bin_width,
+            xlim=xlim,
+        )
 
     # Render the template
     out_svg, out_png = get_output_paths(config, site_id, measurement, processing_date)
