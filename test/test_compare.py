@@ -29,25 +29,50 @@ def test_plot_series_applies_main_xlim_to_extra(compare_config, start_time):
         bin_width=compare_config.chart_resample_bin_width,
     )['outdoor_temp']
 
+    font_size = compare_config.compare_font_size
     fig_main, ax_main = plt.subplots()
     xlim = _plot_series(
         ax_main, fig_main, main, compare_config, compare_config.chart_resample_bin_width,
+        font_size,
     )
     fig_extra, ax_extra = plt.subplots()
     extra_xlim = _plot_series(
         ax_extra, fig_extra, extra, compare_config.compare_against[0],
         compare_config.chart_resample_bin_width,
+        font_size,
     )
     fig_aligned, ax_aligned = plt.subplots()
     aligned_xlim = _plot_series(
         ax_aligned, fig_aligned, extra, compare_config.compare_against[0],
         compare_config.chart_resample_bin_width,
+        font_size,
         xlim=xlim,
     )
     plt.close('all')
 
     assert extra_xlim != pytest.approx(xlim)
     assert aligned_xlim == pytest.approx(xlim)
+
+
+def test_plot_series_extra_uses_parent_font_size(compare_config, start_time):
+    extra_configs = {a.history_provider.dp_name: a for a in compare_config.compare_against}
+    extra = _build_extra_series(
+        {'outdoor_temp': make_samples(start_time, [5.0, 6.0], step=timedelta(hours=1))},
+        extra_configs,
+        target_index=pd.DatetimeIndex(
+            [start_time, start_time + timedelta(hours=1)],
+        ),
+        bin_width=compare_config.chart_resample_bin_width,
+    )['outdoor_temp']
+
+    fig, ax = plt.subplots()
+    _plot_series(
+        ax, fig, extra, compare_config.compare_against[0],
+        compare_config.chart_resample_bin_width,
+        compare_config.compare_font_size,
+    )
+    assert fig._suptitle.get_fontsize() == compare_config.compare_font_size
+    plt.close(fig)
 
 
 def test_build_measurement_series_empty_samples(compare_config, start_time):

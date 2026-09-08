@@ -152,6 +152,7 @@ def _plot_series(
         series: pd.Series,
         config: ChartConfig,
         bin_width: timedelta,
+        font_size: float,
         xlim: tuple[float, float] | None = None,
     ) -> tuple[float, float]:
     """Plot the series data. Extra plots pass xlim from the main series."""
@@ -193,7 +194,11 @@ def _plot_series(
             ax.set_ylim(bottom=bf * y_min, top=tf * y_max)
 
     if config.chart_title:
-        fig.suptitle(config.chart_title, color=config.chart_title_color)
+        fig.suptitle(
+            config.chart_title,
+            color=config.chart_title_color,
+            fontsize=font_size,
+        )
 
     if xlim is not None:
         ax.set_xlim(xlim)
@@ -206,13 +211,16 @@ def _embed_chart(
         width_px: int,
         height_px: int,
         bin_width: timedelta,
+        font_size: float,
         xlim: tuple[float, float] | None = None,
     ) -> tuple[float, float]:
     """Embed the plot into the template."""
     # Create the plot
     fig, ax = subplots(width_px, height_px, dpi=config.chart_dpi)
     # Plot the site series
-    applied_xlim = _plot_series(ax, fig, site_series, config, bin_width, xlim=xlim)
+    applied_xlim = _plot_series(
+        ax, fig, site_series, config, bin_width, font_size, xlim=xlim,
+    )
     # Embed the plot into the template
     template.embed(Figure(fig, config.chart_slot))
     return applied_xlim
@@ -270,6 +278,7 @@ def _render_site_comparison(
     xlim = _embed_chart(
         template, site_series, config, *chart_dimensions,
         bin_width=config.chart_resample_bin_width,
+        font_size=config.compare_font_size,
     )
 
     for dp_name, series in extra_series.items():
@@ -284,6 +293,7 @@ def _render_site_comparison(
         _embed_chart(
             template, series, extra_config, *extra_chart_dimensions,
             bin_width=config.chart_resample_bin_width,
+            font_size=config.compare_font_size,
             xlim=xlim,
         )
 
