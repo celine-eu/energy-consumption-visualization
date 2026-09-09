@@ -54,7 +54,7 @@ def test_plot_series_applies_main_xlim_to_extra(compare_config, start_time):
     assert aligned_xlim == pytest.approx(xlim)
 
 
-def test_plot_series_extra_uses_parent_font_size(compare_config, start_time):
+def test_plot_series_uses_explicit_font_sizes_not_rcparams(compare_config, start_time):
     extra_configs = {a.history_provider.dp_name: a for a in compare_config.compare_against}
     extra = _build_extra_series(
         {'outdoor_temp': make_samples(start_time, [5.0, 6.0], step=timedelta(hours=1))},
@@ -65,13 +65,28 @@ def test_plot_series_extra_uses_parent_font_size(compare_config, start_time):
         bin_width=compare_config.chart_resample_bin_width,
     )['outdoor_temp']
 
+    font_size = compare_config.compare_font_size
+    tick_size = 0.62 * font_size
     fig, ax = plt.subplots()
-    _plot_series(
-        ax, fig, extra, compare_config.compare_against[0],
-        compare_config.chart_resample_bin_width,
-        compare_config.compare_font_size,
-    )
-    assert fig._suptitle.get_fontsize() == compare_config.compare_font_size
+    with plt.rc_context({
+        'font.size': 99,
+        'xtick.labelsize': 99,
+        'ytick.labelsize': 99,
+        'figure.titleweight': 'light',
+    }):
+        _plot_series(
+            ax, fig, extra, compare_config.compare_against[0],
+            compare_config.chart_resample_bin_width,
+            font_size,
+        )
+        fig.canvas.draw()
+
+    assert ax.yaxis.label.get_fontsize() == font_size
+    assert fig._suptitle.get_fontsize() == font_size
+    assert fig._suptitle.get_fontweight() == 'bold'
+    assert ax.yaxis.get_ticklabels()[0].get_fontsize() == pytest.approx(tick_size)
+    visible_xticks = [t for t in ax.xaxis.get_ticklabels() if t.get_text()]
+    assert visible_xticks[0].get_fontsize() == pytest.approx(tick_size)
     plt.close(fig)
 
 

@@ -2,6 +2,7 @@
 from datetime import timedelta
 from math import ceil
 
+import matplotlib.pyplot as plt
 import pandas as pd
 import pytest
 
@@ -10,6 +11,7 @@ from energy_consumption_visualization.postprocess.ranking import (
     _build_ranking_table,
     _build_resampled_series,
     _median_across_sites,
+    _plot_site_vs_median,
     _rank_sites,
     _samples_to_series,
     _select_emoticon,
@@ -94,6 +96,32 @@ def test_select_emoticon_rank_bands():
     ):
         assert (_EMOJI_DIR / name).is_file()
     assert ceil(6 / 3) == 2
+
+
+def test_plot_site_vs_median_uses_explicit_font_sizes_not_rcparams(
+        ranking_config, start_time,
+    ):
+    index = pd.date_range(start_time, periods=2, freq='h')
+    site_series = pd.Series([1.0, 2.0], index=index)
+    median = pd.Series([1.5, 1.5], index=index)
+    font_size = ranking_config.ranking_avg_font_size
+    tick_size = 0.62 * font_size
+    fig, ax = plt.subplots()
+    with plt.rc_context({
+        'font.size': 99,
+        'xtick.labelsize': 99,
+        'ytick.labelsize': 99,
+        'legend.fontsize': 99,
+    }):
+        _plot_site_vs_median(ax, fig, site_series, median, 'site_a', ranking_config)
+        fig.canvas.draw()
+
+    assert ax.yaxis.label.get_fontsize() == font_size
+    assert ax.get_legend().get_texts()[0].get_fontsize() == pytest.approx(tick_size)
+    assert ax.yaxis.get_ticklabels()[0].get_fontsize() == pytest.approx(tick_size)
+    visible_xticks = [t for t in ax.xaxis.get_ticklabels() if t.get_text()]
+    assert visible_xticks[0].get_fontsize() == pytest.approx(tick_size)
+    plt.close(fig)
 
 
 def test_ranking_smoke_writes_svg_and_png(ranking_config, start_time, tmp_path):

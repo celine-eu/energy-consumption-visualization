@@ -47,9 +47,6 @@ def ranking(
         series_by_site, config
     )
 
-    # Apply common style for all plots
-    _apply_common_plot_style(config)
-
     # Iterate over all sites in the series and render the site overview
     for site_id in series_by_site:
         _render_site_rating(
@@ -146,15 +143,6 @@ def _select_emoticon(rank: int, total_ranks: int) -> Path:
     else:
         return _EMOJI_DIR / 'slightly_frowning_face.svg'
 
-def _apply_common_plot_style(config: RankingConfig) -> None:
-    """Apply the common plot style."""
-    plt.rcParams.update({
-        'font.size': config.ranking_avg_font_size,
-        'xtick.labelsize': 0.62 * config.ranking_avg_font_size,
-        'ytick.labelsize': 0.62 * config.ranking_avg_font_size,
-        'legend.fontsize': 0.62 * config.ranking_avg_font_size,
-    })
-
 def _to_mpl_dates(
         index: pd.DatetimeIndex,
         tz_name: str,
@@ -200,15 +188,21 @@ def _plot_site_vs_median(
     )
 
     # Apply plot style specific to this plot
+    font_size = config.ranking_avg_font_size
+    tick_size = 0.62 * font_size
     fig.autofmt_xdate(rotation=45)
     ax.xaxis.set_major_locator(mdates.DayLocator())
     ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m-%d'))
-    ax.set_ylabel(f'{config.chart_label.replace(r'\n', ' ')} / {config.chart_unit}', labelpad=15)
-    ax.legend()
+    ax.set_ylabel(
+        f'{config.chart_label.replace(r'\n', ' ')} / {config.chart_unit}',
+        fontsize=font_size,
+        labelpad=15,
+    )
+    ax.legend(fontsize=tick_size)
     fig.subplots_adjust(top=config.chart_top_adjust, bottom=config.chart_bottom_adjust)
 
     ax.spines[:].set_color(config.chart_text_color)
-    ax.tick_params(colors=config.chart_text_color)
+    ax.tick_params(colors=config.chart_text_color, labelsize=tick_size)
     ax.yaxis.label.set_color(config.chart_text_color)
     ax.xaxis.label.set_color(config.chart_text_color)
 

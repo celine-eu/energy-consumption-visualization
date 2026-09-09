@@ -47,8 +47,6 @@ def compare(
         bin_width=config.chart_resample_bin_width,
     )
 
-    _apply_common_plot_style(config)
-
     _render_site_comparison(measurement, site_id, site_series, extra_series, processing_date, config, extra_configs)
 
 def _samples_to_series(
@@ -136,16 +134,6 @@ def _to_mpl_dates(
     return mdates.date2num(index.tz_convert(tz) + bin_shift)
 
 
-def _apply_common_plot_style(config: CompareConfig) -> None:
-    """Apply the common plot style."""
-    plt.rcParams.update({
-        'font.size': config.compare_font_size,
-        'xtick.labelsize': 0.62 * config.compare_font_size,
-        'ytick.labelsize': 0.62 * config.compare_font_size,
-        'legend.fontsize': 0.62 * config.compare_font_size,
-        'figure.titleweight': 'bold',
-    })
-
 def _plot_series(
         ax: plt.Axes,
         fig: plt.Figure,
@@ -174,14 +162,19 @@ def _plot_series(
     )
 
     # Apply plot style specific to this plot
+    tick_size = 0.62 * font_size
     fig.autofmt_xdate(rotation=45)
     ax.xaxis.set_major_locator(mdates.DayLocator())
     ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m-%d'))
-    ax.set_ylabel(f'{config.chart_label.replace(r'\n', ' ')} / {config.chart_unit}', labelpad=15)
+    ax.set_ylabel(
+        f'{config.chart_label.replace(r'\n', ' ')} / {config.chart_unit}',
+        fontsize=font_size,
+        labelpad=15,
+    )
     fig.subplots_adjust(top=config.chart_top_adjust, bottom=config.chart_bottom_adjust)
 
     ax.spines[:].set_color(config.chart_text_color)
-    ax.tick_params(colors=config.chart_text_color)
+    ax.tick_params(colors=config.chart_text_color, labelsize=tick_size)
     ax.yaxis.label.set_color(config.chart_text_color)
     ax.xaxis.label.set_color(config.chart_text_color)
 
@@ -198,6 +191,7 @@ def _plot_series(
             config.chart_title,
             color=config.chart_title_color,
             fontsize=font_size,
+            fontweight='bold',
         )
 
     if xlim is not None:
