@@ -7,7 +7,7 @@ Renders **ranking** and **comparison** plots as SVG and PNG from a time window o
 ![One channel cycle: IO source, fetch history, ranking and/or compare, embed in template, write SVG and PNG](docs/figures/pipeline.svg)
 
 In **service** mode each channel thread blocks on the IO source, waits until every configured site has arrived (a barrier), then processes one round.
-With **`--one-shot`**, each channel runs once using `datetime.now()` as the window end and the process exits.
+With **`--one-shot`**, each channel runs once and the process exits. **`--end now`** (the default) uses `datetime.now()` as the window end. **`--one-shot --end tip`** uses the newest `valid_time` already on each site's stream, the same end service mode uses, and does not wait for a new sample.
 
 ## History providers and IO sources
 
@@ -41,6 +41,7 @@ Further backends (HTTP/REST) are planned; they are not implemented yet.
 uv sync --group dev
 uv run python -m energy_consumption_visualization -c config.yml
 uv run python -m energy_consumption_visualization -c config.yml --one-shot
+uv run python -m energy_consumption_visualization -c config.yml --one-shot --end tip
 ```
 
 Default config path is `config.yml`.
@@ -58,6 +59,18 @@ Per channel:
 - `history_provider`: datapoint identity for the channel series (`dp_name` plus optional `dp_unit`, `dp_data_provider`, `dp_device_id`, `dp_location_code`); optional retry on empty results (`retry_n` with default `0`, `retry_wait_s` with default `5`)
 - optional `ranking` and/or `compare`
 
+Ranking chart fields:
+
+- `chart_date_format`: strftime pattern for the x-axis (default `%Y-%m-%d`)
+- `chart_left_adjust`, `chart_right_adjust`, `chart_top_adjust`, `chart_bottom_adjust`: fractions passed to `subplots_adjust` (defaults `0.125`, `0.9`, `1.0`, `0.14`)
+- `ranking_scale`: multiplies the per-apartment series before the chart and the ranking table (default `1.0`). Use `1000` to show m³ as litres, and set `chart_unit` to match.
+- `info_text`, `info_font_size`, `info_color`: text for the optional `info` slot. `{address}` is replaced with the site label. Empty text draws nothing. The font weight is regular.
+
+Compare chart fields, on the main chart and on each `against` entry:
+
+- `chart_date_format` and the same four margin fields (`chart_top_adjust` and `chart_bottom_adjust` default to `0.87` and `0.14`)
+- `chart_autoscale_factor`: when set and non-zero, the y limits are `(1 - factor) * y_min` and `(1 + factor) * y_max`. Unset keeps Matplotlib's autoscaling.
+
 Colors are names from [`energy_consumption_visualization/render/colors.py`](energy_consumption_visualization/render/colors.py) (`deep teal`, `golden amber`, `terracotta`, etc.).
 Output paths interpolate `{date}`, `{site_id}`, `{measurement}`, and `{ext}`.
 
@@ -70,7 +83,7 @@ Field contract: [`energy_consumption_visualization/config.py`](energy_consumptio
 Slots are leaf shapes (`rect`, `path`, etc.) with matching `id`s and a positive bounding box.
 Groups with children are not supported as slots.
 
-- **Ranking** needs title, chart, and ranking-table slots (`title_slot`, `chart_slot`, `ranking_slot`).
+- **Ranking** needs title, chart, and ranking-table slots (`title_slot`, `chart_slot`, `ranking_slot`). An `info` slot is optional. It is filled only when `info_text` is set; a missing slot logs a warning and the rest of the ranking still renders.
 - **Compare** needs title, the main chart slot, and one slot per `against` series.
 
 Simple example: [docs/example-template.md](docs/example-template.md).
