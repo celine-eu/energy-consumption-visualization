@@ -66,6 +66,8 @@ def make_ranking_config(
         chart_text_color='#0d1720',
         chart_top_adjust=1.0,
         chart_bottom_adjust=0.14,
+        chart_left_adjust=0.125,
+        chart_right_adjust=0.9,
         chart_title=None,
         chart_title_color=None,
         chart_color='#226676',
@@ -74,6 +76,7 @@ def make_ranking_config(
         chart_marker='s',
         chart_markersize=4,
         chart_autoscale_factor=None,
+        chart_date_format='%Y-%m-%d',
         output_path=[str(output_dir / '{date}' / '{site_id}')],
         output_file_name='{measurement}-ranking.{ext}',
         output_date_format='%Y%m%d-%H%M',
@@ -93,6 +96,10 @@ def make_ranking_config(
         ranking_value_decimals=0,
         ranking_rank_label='Rank',
         ranking_address_label='Address',
+        info_text='',
+        info_font_size=18.0,
+        info_color='#0d1720',
+        ranking_scale=1.0,
     )
     kwargs.update(overrides)
     return RankingConfig(**kwargs)
@@ -109,6 +116,8 @@ def make_compare_against_config(**overrides) -> CompareAgainstConfig:
         chart_text_color='#0d1720',
         chart_top_adjust=0.87,
         chart_bottom_adjust=0.14,
+        chart_left_adjust=0.125,
+        chart_right_adjust=0.9,
         chart_title='Outdoor temperature',
         chart_title_color='#226676',
         chart_color='#226676',
@@ -117,6 +126,7 @@ def make_compare_against_config(**overrides) -> CompareAgainstConfig:
         chart_marker=None,
         chart_markersize=None,
         chart_autoscale_factor=None,
+        chart_date_format='%Y-%m-%d',
         history_provider=HistoryProviderConfig(dp_name='outdoor_temp'),
     )
     kwargs.update(overrides)
@@ -143,6 +153,8 @@ def make_compare_config(
         chart_text_color='#0d1720',
         chart_top_adjust=0.87,
         chart_bottom_adjust=0.14,
+        chart_left_adjust=0.125,
+        chart_right_adjust=0.9,
         chart_title='Site heat',
         chart_title_color='#226676',
         chart_color='#226676',
@@ -151,6 +163,7 @@ def make_compare_config(
         chart_marker=None,
         chart_markersize=None,
         chart_autoscale_factor=None,
+        chart_date_format='%Y-%m-%d',
         output_path=[str(output_dir / '{date}' / '{site_id}')],
         output_file_name='{measurement}-compare.{ext}',
         output_date_format='%Y%m%d-%H%M',

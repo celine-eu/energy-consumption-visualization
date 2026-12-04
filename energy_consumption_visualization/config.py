@@ -30,6 +30,8 @@ class ChartConfig:
     chart_text_color: str
     chart_top_adjust: float
     chart_bottom_adjust: float
+    chart_left_adjust: float
+    chart_right_adjust: float
     chart_title: typing.Optional[str]
     chart_title_color: typing.Optional[str]
     chart_color: typing.Optional[str]
@@ -38,6 +40,7 @@ class ChartConfig:
     chart_marker: typing.Optional[str]
     chart_markersize: typing.Optional[float]
     chart_autoscale_factor: typing.Optional[float]
+    chart_date_format: str
 
 @dataclasses.dataclass(frozen=True)
 class OutputConfig:
@@ -71,6 +74,10 @@ class RankingConfig(TitleConfig, ChartConfig, OutputConfig):
     ranking_value_decimals: int
     ranking_rank_label: str
     ranking_address_label: str
+    info_text: str
+    info_font_size: float
+    info_color: str
+    ranking_scale: float
 
     @staticmethod
     def load(
@@ -115,6 +122,8 @@ class RankingConfig(TitleConfig, ChartConfig, OutputConfig):
                 chart_text_color=get_color(ranking_config.get('chart_text_color', 'midnight ink')),
                 chart_top_adjust=float(ranking_config.get('chart_top_adjust', 1.0)),
                 chart_bottom_adjust=float(ranking_config.get('chart_bottom_adjust', 0.14)),
+                chart_left_adjust=float(ranking_config.get('chart_left_adjust', 0.125)),
+                chart_right_adjust=float(ranking_config.get('chart_right_adjust', 0.9)),
                 chart_title=None,
                 chart_title_color=None,
                 chart_color=get_color(ranking_config.get('chart_color', 'deep teal')),
@@ -123,6 +132,7 @@ class RankingConfig(TitleConfig, ChartConfig, OutputConfig):
                 chart_marker=ranking_config.get('chart_marker', 's'),
                 chart_markersize=ranking_config.get('chart_markersize', 4),
                 chart_autoscale_factor=ranking_config.get('chart_autoscale_factor'),
+                chart_date_format=ranking_config.get('chart_date_format', '%Y-%m-%d'),
                 ranking_rank_label=ranking_config.get('ranking_rank_label', 'Rank'),
                 ranking_address_label=ranking_config.get('ranking_address_label', 'Address'),
                 ranking_avg_marker=ranking_config.get('rating_avg_marker', 's'),
@@ -134,6 +144,10 @@ class RankingConfig(TitleConfig, ChartConfig, OutputConfig):
                 output_path=get_as_list(ranking_config.get('output_path', '{date}/{site_id}')),
                 output_file_name=ranking_config.get('output_file_name', '{measurement}-ranking.{ext}'),
                 output_date_format=ranking_config.get('output_date_format', '%Y%m%d-%H%M'),
+                info_text=ranking_config.get('info_text', ''),
+                info_font_size=float(ranking_config.get('info_font_size', 18)),
+                info_color=get_color(ranking_config.get('info_color', 'midnight ink')),
+                ranking_scale=float(ranking_config.get('ranking_scale', 1.0)),
             )
         except KeyError as exc:
             raise RuntimeError(f'Missing rating config field: {exc}') from exc
@@ -161,6 +175,8 @@ class CompareAgainstConfig(ChartConfig):
                 chart_text_color=get_color(compare_against_config['chart_text_color']),
                 chart_top_adjust=float(compare_against_config.get('chart_top_adjust', 0.87)),
                 chart_bottom_adjust=float(compare_against_config.get('chart_bottom_adjust', 0.14)),
+                chart_left_adjust=float(compare_against_config.get('chart_left_adjust', 0.125)),
+                chart_right_adjust=float(compare_against_config.get('chart_right_adjust', 0.9)),
                 chart_title_color=get_color(compare_against_config.get('chart_title_color', 'deep teal')),
                 chart_color=get_color(compare_against_config.get('chart_color', 'deep teal')),
                 chart_linestyle=None,
@@ -168,6 +184,7 @@ class CompareAgainstConfig(ChartConfig):
                 chart_marker=None,
                 chart_markersize=None,
                 chart_autoscale_factor=compare_against_config.get('chart_autoscale_factor'),
+                chart_date_format=compare_against_config.get('chart_date_format', '%Y-%m-%d'),
                 history_provider=HistoryProviderConfig(**compare_against_config['history_provider']),
             )
         except KeyError as exc:
@@ -219,6 +236,8 @@ class CompareConfig(TitleConfig, ChartConfig, OutputConfig):
                 chart_text_color=get_color(compare_config.get('chart_text_color', 'midnight ink')),
                 chart_top_adjust=float(compare_config.get('chart_top_adjust', 0.87)),
                 chart_bottom_adjust=float(compare_config.get('chart_bottom_adjust', 0.14)),
+                chart_left_adjust=float(compare_config.get('chart_left_adjust', 0.125)),
+                chart_right_adjust=float(compare_config.get('chart_right_adjust', 0.9)),
                 chart_title_color=get_color(compare_config.get('chart_title_color', 'deep teal')),
                 chart_color=get_color(compare_config.get('chart_color', 'deep teal')),
                 chart_linestyle=None,
@@ -226,6 +245,7 @@ class CompareConfig(TitleConfig, ChartConfig, OutputConfig):
                 chart_marker=None,
                 chart_markersize=None,
                 chart_autoscale_factor=compare_config.get('chart_autoscale_factor'),
+                chart_date_format=compare_config.get('chart_date_format', '%Y-%m-%d'),
                 title_slot=compare_config.get('title_slot', 'title'),
                 output_path=get_as_list(compare_config.get('output_path', '{date}/{site_id}')),
                 output_file_name=compare_config.get('output_file_name', '{measurement}-compare.{ext}'),

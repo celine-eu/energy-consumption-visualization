@@ -87,9 +87,11 @@ def _build_resampled_series(
             )
             continue
 
-        # Convert the samples to a pandas series and weight by 1 / n_apartments
+        # Convert the samples to a pandas series, weight by 1 / n_apartments, then scale.
         series = _samples_to_series(samples, config.chart_resample_bin_width)
-        series_by_site[site_id] = series / float(config.apartments_by_site[site_id])
+        series_by_site[site_id] = (
+            series / float(config.apartments_by_site[site_id]) * config.ranking_scale
+        )
     return series_by_site
 
 def _median_across_sites(series_by_site: dict[str, pd.Series]) -> pd.Series:
@@ -187,19 +189,27 @@ def _plot_site_vs_median(
         label=f'{config.ranking_avg_label.replace(r'\n', '\n')}',
     )
 
+    # 15% headroom above the data. Bar charts keep the lower limit at 0.
+    ax.set_ymargin(0.25)
+
     # Apply plot style specific to this plot
     font_size = config.ranking_avg_font_size
-    tick_size = 0.62 * font_size
+    tick_size = 0.85 * font_size
     fig.autofmt_xdate(rotation=45)
     ax.xaxis.set_major_locator(mdates.DayLocator())
-    ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m-%d'))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter(config.chart_date_format))
     ax.set_ylabel(
         f'{config.chart_label.replace(r'\n', ' ')} / {config.chart_unit}',
         fontsize=font_size,
         labelpad=15,
     )
-    ax.legend(fontsize=tick_size)
-    fig.subplots_adjust(top=config.chart_top_adjust, bottom=config.chart_bottom_adjust)
+    ax.legend(fontsize=tick_size, loc='upper right')
+    fig.subplots_adjust(
+        top=config.chart_top_adjust,
+        bottom=config.chart_bottom_adjust,
+        left=config.chart_left_adjust,
+        right=config.chart_right_adjust,
+    )
 
     ax.spines[:].set_color(config.chart_text_color)
     ax.tick_params(colors=config.chart_text_color, labelsize=tick_size)
@@ -244,6 +254,26 @@ def _embed_ranking(
             highlight, _select_emoticon(highlight + 1, len(rows)),
         )
     template.embed(table_element)
+
+def _embed_info(
+        template: Template,
+        config: RankingConfig,
+        site_id: str,
+        width_px: int,
+        height_px: int,
+    ) -> None:
+    """Embed the info text into the template."""
+    info_text = config.info_text.replace('{address}', config.site_map[site_id])
+    info_element = Title(
+        slot_id='info',
+        title=info_text,
+        font_size=config.info_font_size,
+        color=config.info_color,
+        width=width_px,
+        height=height_px,
+        font_weight='normal',
+    )
+    template.embed(info_element)
 
 def _embed_title(template: Template, config: TitleConfig, width_py: int, height_px: int) -> None:
     """Embed the title into the template."""
@@ -293,6 +323,16 @@ def _render_site_rating(
     ranking_dimensions = template.get_slot_dimensions(config.ranking_slot)
     LOGGER.debug(f'adding ranking to template with dimensions: {ranking_dimensions}')
     _embed_ranking(template, ranking_headers, ranking_rows, ranking_highlight, config, *ranking_dimensions)
+
+    if config.info_text:
+        if template.check_slot_presence(['info']):
+            info_dimensions = template.get_slot_dimensions('info')
+            LOGGER.debug(f'adding info to template with dimensions: {info_dimensions}')
+            _embed_info(template, config, site_id, *info_dimensions)
+        else:
+            LOGGER.warning(
+                f'template "{config.template_path!r}" has no info slot; skipping info text'
+            )
 
     # Render the template
     out_svg, out_png = get_output_paths(config, site_id, measurement, processing_date)

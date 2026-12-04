@@ -10,6 +10,7 @@ class Title(SvgElement):
             self, title: str, font_size: float, color: str,
             width: float, height: float,
             slot_id: str,
+            font_weight: str = 'bold',
         ) -> None:
         self._title = title
         self._font_size = font_size
@@ -17,6 +18,7 @@ class Title(SvgElement):
         self._width = width
         self._height = height
         self._slot_id = slot_id
+        self._font_weight = font_weight
 
     @property
     def element(self) -> etree._Element:
@@ -38,5 +40,5 @@ class Title(SvgElement):
         # Set the viewBox of the SVG element
         root.set("viewBox", f"0 0 {self._width} {self._height}")
 
-        self._add_text(root, self._width / 2, self._height / 2, self._title, self._color, "bold", self._font_size, anchor="middle")
+        self._add_text(root, self._width / 2, self._height / 2, self._title, self._color, self._font_weight, self._font_size, anchor="middle")
         return root

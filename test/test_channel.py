@@ -1,5 +1,6 @@
 """Tests for Channel.process_once and _process_round with mocked I/O."""
 import threading
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 from energy_consumption_visualization.channel import Channel
@@ -86,6 +87,39 @@ def test_process_once_skips_postprocess_when_configs_none(fake_provider):
     ranking_fn.assert_not_called()
     compare_fn.assert_not_called()
     fetch_extra.assert_not_called()
+
+
+def test_process_once_at_stream_uses_latest_tip(fake_provider, start_time):
+    channel = _make_channel(make_channel_config(), fake_provider)
+    later = start_time + timedelta(hours=3)
+    channel._source.read_tips.return_value = {
+        'site_a': make_samples(start_time, [1.0]),
+        'site_b': make_samples(later, [2.0]),
+    }
+    with patch(
+        'energy_consumption_visualization.channel.fetch_channel_histories',
+        return_value={'site_a': [], 'site_b': []},
+    ) as fetch:
+        channel.process_once_at_stream()
+
+    fetch.assert_called_once()
+    assert fetch.call_args[0][2] == later
+
+
+def test_process_once_at_stream_skips_when_site_missing(fake_provider, start_time):
+    channel = _make_channel(make_channel_config(), fake_provider)
+    channel._logger = MagicMock()
+    channel._source.read_tips.return_value = {
+        'site_a': make_samples(start_time, [1.0]),
+    }
+    with patch(
+        'energy_consumption_visualization.channel.fetch_channel_histories',
+    ) as fetch:
+        channel.process_once_at_stream()
+
+    fetch.assert_not_called()
+    channel._logger.error.assert_called_once()
+    assert 'missing' in channel._logger.error.call_args[0][0]
 
 
 def test_process_round_none_skips_fetch(fake_provider):

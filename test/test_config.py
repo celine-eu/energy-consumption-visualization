@@ -113,6 +113,19 @@ def test_load_channel_configs_production_shape():
     assert config.history_provider.retry_wait_s == 5
     assert config.compare_config.compare_against[0].history_provider.retry_n == 0
     assert config.compare_config.compare_against[0].history_provider.retry_wait_s == 5
+    assert config.ranking_config.chart_date_format == '%Y-%m-%d'
+    assert config.compare_config.chart_date_format == '%Y-%m-%d'
+    assert config.compare_config.compare_against[0].chart_date_format == '%Y-%m-%d'
+    assert config.ranking_config.chart_left_adjust == 0.125
+    assert config.ranking_config.chart_right_adjust == 0.9
+    assert config.compare_config.chart_left_adjust == 0.125
+    assert config.compare_config.chart_right_adjust == 0.9
+    assert config.compare_config.compare_against[0].chart_left_adjust == 0.125
+    assert config.compare_config.compare_against[0].chart_right_adjust == 0.9
+    assert config.ranking_config.info_text == ''
+    assert config.ranking_config.info_font_size == 18
+    assert config.ranking_config.info_color == '#0d1720'
+    assert config.ranking_config.ranking_scale == 1.0
 
 
 def test_history_provider_retry_from_config():
@@ -175,6 +188,71 @@ def test_ranking_load_requires_existing_template(tmp_path: Path):
     )
     with pytest.raises(FileNotFoundError):
         ChannelConfig.load_channel_configs({'heat': entry})
+
+
+def test_chart_date_format_override():
+    entry = _channel_entry(TEMPLATE_SVG)
+    entry['ranking'] = _ranking_dict(TEMPLATE_SVG, chart_date_format='%d.%m.')
+    entry['compare'] = _compare_dict(
+        TEMPLATE_SVG,
+        chart_date_format='%d.%m. %H:%M',
+        against=[_compare_against_dict(chart_date_format='%H:%M')],
+    )
+    config = ChannelConfig.load_channel_configs({'heat': entry})[0]
+    assert config.ranking_config is not None
+    assert config.compare_config is not None
+    assert config.ranking_config.chart_date_format == '%d.%m.'
+    assert config.compare_config.chart_date_format == '%d.%m. %H:%M'
+    assert config.compare_config.compare_against[0].chart_date_format == '%H:%M'
+
+
+def test_chart_margin_adjust_override():
+    entry = _channel_entry(TEMPLATE_SVG)
+    entry['ranking'] = _ranking_dict(
+        TEMPLATE_SVG, chart_left_adjust=0.2, chart_right_adjust=0.95,
+    )
+    entry['compare'] = _compare_dict(
+        TEMPLATE_SVG,
+        chart_left_adjust=0.18,
+        chart_right_adjust=0.92,
+        against=[_compare_against_dict(chart_left_adjust=0.22, chart_right_adjust=0.88)],
+    )
+    config = ChannelConfig.load_channel_configs({'heat': entry})[0]
+    assert config.ranking_config is not None
+    assert config.compare_config is not None
+    assert config.ranking_config.chart_left_adjust == 0.2
+    assert config.ranking_config.chart_right_adjust == 0.95
+    assert config.compare_config.chart_left_adjust == 0.18
+    assert config.compare_config.chart_right_adjust == 0.92
+    assert config.compare_config.compare_against[0].chart_left_adjust == 0.22
+    assert config.compare_config.compare_against[0].chart_right_adjust == 0.88
+
+
+def test_info_config_override():
+    entry = _channel_entry(
+        TEMPLATE_SVG,
+        ranking=_ranking_dict(
+            TEMPLATE_SVG,
+            info_text='per apartment',
+            info_font_size=14,
+            info_color='deep teal',
+        ),
+    )
+    config = ChannelConfig.load_channel_configs({'heat': entry})[0]
+    assert config.ranking_config is not None
+    assert config.ranking_config.info_text == 'per apartment'
+    assert config.ranking_config.info_font_size == 14
+    assert config.ranking_config.info_color == '#226676'
+
+
+def test_ranking_scale_override():
+    entry = _channel_entry(
+        TEMPLATE_SVG,
+        ranking=_ranking_dict(TEMPLATE_SVG, ranking_scale=1000),
+    )
+    config = ChannelConfig.load_channel_configs({'heat': entry})[0]
+    assert config.ranking_config is not None
+    assert config.ranking_config.ranking_scale == 1000
 
 
 def test_compare_against_ignores_resample_bin_width():

@@ -67,6 +67,32 @@ class MultiStreamSource:
                     )
         return by_site
 
+    def read_tips(self) -> dict[str, list[Sample]]:
+        """
+        Latest entry on each site stream. Sites with no parseable tip are omitted.
+        Does not move the XREAD cursor.
+        """
+        by_site: dict[str, list[Sample]] = {}
+        for site_id, stream_name in self._streams_by_site.items():
+            try:
+                entries = self._client.xrevrange(stream_name, count=1)
+            except redis.ResponseError as exc:
+                self._logger.warning(f'No stream tip on {stream_name}: {exc}')
+                continue
+            if not entries:
+                continue
+            entry_id, fields = entries[0]
+            try:
+                samples = self._parse_entry(fields)
+            except (KeyError, ValueError, TypeError, json.JSONDecodeError) as exc:
+                self._logger.warning(
+                    f'Skipping malformed tip {entry_id} on {stream_name}: {exc}'
+                )
+                continue
+            if samples:
+                by_site[site_id] = samples
+        return by_site
+
     def _stream_tip_id(self, stream: str) -> str:
         try:
             entries = self._client.xrevrange(stream, count=1)

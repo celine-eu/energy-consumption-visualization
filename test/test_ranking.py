@@ -1,4 +1,5 @@
 """Tests for ranking series logic, emoticons, and SVG/PNG smoke render."""
+from dataclasses import replace
 from datetime import timedelta
 from math import ceil
 
@@ -38,6 +39,15 @@ def test_build_resampled_series_weights_by_apartments_and_skips_empty(
     assert set(series_by_site) == {'site_a', 'site_c'}
     assert list(series_by_site['site_a'].values) == pytest.approx([1.0, 2.0])
     assert list(series_by_site['site_c'].values) == pytest.approx([1.0, 1.0])
+
+
+def test_build_resampled_series_applies_ranking_scale(ranking_config, start_time):
+    ranking_config = replace(ranking_config, ranking_scale=1000.0)
+    histories = {
+        'site_a': make_samples(start_time, [10.0, 20.0]),
+    }
+    series_by_site = _build_resampled_series('water', histories, ranking_config)
+    assert list(series_by_site['site_a'].values) == pytest.approx([1000.0, 2000.0])
 
 
 def test_rank_sites_lowest_sum_first(start_time):
@@ -105,7 +115,7 @@ def test_plot_site_vs_median_uses_explicit_font_sizes_not_rcparams(
     site_series = pd.Series([1.0, 2.0], index=index)
     median = pd.Series([1.5, 1.5], index=index)
     font_size = ranking_config.ranking_avg_font_size
-    tick_size = 0.62 * font_size
+    tick_size = 0.85 * font_size
     fig, ax = plt.subplots()
     with plt.rc_context({
         'font.size': 99,
@@ -118,6 +128,7 @@ def test_plot_site_vs_median_uses_explicit_font_sizes_not_rcparams(
 
     assert ax.yaxis.label.get_fontsize() == font_size
     assert ax.get_legend().get_texts()[0].get_fontsize() == pytest.approx(tick_size)
+    assert ax.get_legend()._loc in (1, 'upper right')
     assert ax.yaxis.get_ticklabels()[0].get_fontsize() == pytest.approx(tick_size)
     visible_xticks = [t for t in ax.xaxis.get_ticklabels() if t.get_text()]
     assert visible_xticks[0].get_fontsize() == pytest.approx(tick_size)
@@ -125,6 +136,7 @@ def test_plot_site_vs_median_uses_explicit_font_sizes_not_rcparams(
 
 
 def test_ranking_smoke_writes_svg_and_png(ranking_config, start_time, tmp_path):
+    ranking_config = replace(ranking_config, info_text='Weekly total for {address}')
     histories = {
         'site_a': make_samples(start_time, [10.0, 12.0, 8.0, 9.0]),
         'site_b': make_samples(start_time, [40.0, 42.0, 38.0, 41.0]),
@@ -140,4 +152,6 @@ def test_ranking_smoke_writes_svg_and_png(ranking_config, start_time, tmp_path):
         assert png_path.is_file()
         svg_text = svg_path.read_text(encoding='utf-8')
         assert label in svg_text
+        assert f'Weekly total for {label}' in svg_text
+        assert 'font-weight="normal"' in svg_text
         assert png_path.read_bytes()[:8] == b'\x89PNG\r\n\x1a\n'

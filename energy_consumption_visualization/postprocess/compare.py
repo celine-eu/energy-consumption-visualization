@@ -162,16 +162,21 @@ def _plot_series(
     )
 
     # Apply plot style specific to this plot
-    tick_size = 0.62 * font_size
+    tick_size = 0.85 * font_size
     fig.autofmt_xdate(rotation=45)
     ax.xaxis.set_major_locator(mdates.DayLocator())
-    ax.xaxis.set_major_formatter(mdates.DateFormatter('%Y-%m-%d'))
+    ax.xaxis.set_major_formatter(mdates.DateFormatter(config.chart_date_format))
     ax.set_ylabel(
         f'{config.chart_label.replace(r'\n', ' ')} / {config.chart_unit}',
         fontsize=font_size,
         labelpad=15,
     )
-    fig.subplots_adjust(top=config.chart_top_adjust, bottom=config.chart_bottom_adjust)
+    fig.subplots_adjust(
+        top=config.chart_top_adjust,
+        bottom=config.chart_bottom_adjust,
+        left=config.chart_left_adjust,
+        right=config.chart_right_adjust,
+    )
 
     ax.spines[:].set_color(config.chart_text_color)
     ax.tick_params(colors=config.chart_text_color, labelsize=tick_size)

@@ -118,6 +118,41 @@ def test_read_blocking_parses_entries_and_advances_cursor():
     assert client.xread_calls[0]['block'] == 1000
 
 
+def _tip_fields(ts: datetime, value: float = 1.0) -> dict:
+    return {
+        'valid_time': json.dumps([ts.isoformat()]),
+        'value': json.dumps([value]),
+        'quality': json.dumps(['measured']),
+    }
+
+
+def test_read_tips_parses_latest_entry_and_leaves_cursor():
+    early = datetime(2026, 1, 1, 10, tzinfo=timezone.utc)
+    late = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+    client = FakeRedis(tips={
+        'stream:a': [('9-0', _tip_fields(early, 1.0))],
+        'stream:b': [('8-0', _tip_fields(late, 2.0))],
+    })
+    source = _source(client)
+    cursors = dict(source._last_ids)
+    by_site = source.read_tips()
+    assert by_site['site_a'][0].timestamp == early
+    assert by_site['site_a'][0].value == 1.0
+    assert by_site['site_b'][0].timestamp == late
+    assert by_site['site_b'][0].value == 2.0
+    assert source._last_ids == cursors
+
+
+def test_read_tips_omits_empty_stream():
+    ts = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+    client = FakeRedis(tips={
+        'stream:a': [('9-0', _tip_fields(ts))],
+        'stream:b': [],
+    })
+    source = _source(client)
+    assert list(source.read_tips()) == ['site_a']
+
+
 def test_read_blocking_skips_malformed_entry(caplog):
     client = FakeRedis(xread_response=[
         ['stream:a', [(
