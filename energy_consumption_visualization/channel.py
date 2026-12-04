@@ -114,6 +114,30 @@ class Channel(threading.Thread):
         """
         self._process_round(datetime.datetime.now())
 
+    def process_once_at_stream(self) -> None:
+        """
+        Process one round ending at the newest valid_time on the stream tips.
+
+        Every configured site must have a parseable tip. A partial set is not
+        a barrier, so the channel is skipped.
+        """
+        by_site = self._source.read_tips()
+        present = {site_id for site_id, samples in by_site.items() if samples}
+        missing = self._site_ids - present
+        if missing:
+            self._logger.error(
+                f'No stream tip for {self._config.name}: '
+                f'missing={sorted(missing)}; skipping round'
+            )
+            return
+
+        end: datetime.datetime | None = None
+        for samples in by_site.values():
+            site_max = max(sample.timestamp for sample in samples)
+            if end is None or site_max > end:
+                end = site_max
+        self._process_round(end)
+
     def _process_round(self, end: datetime.datetime | None) -> None:
         """
         Process a round of samples. This is called when all sites have arrived for the current round.

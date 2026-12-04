@@ -10,9 +10,11 @@ from .logger import LOGGER
 from .util import load_redis_connection_pool
 
 
-def run_service(config: dict, one_shot: bool = False) -> None:
+def run_service(config: dict, one_shot: bool = False, end: str = 'now') -> None:
     """
     Run the service. This is the main entry point for the service.
+
+    In one-shot mode, end is 'now' (wall clock) or 'tip' (newest stream valid_time).
     """
     # Load the Redis connection pool.
     redis_pool = load_redis_connection_pool(redis_config=config['redis'])
@@ -34,15 +36,19 @@ def run_service(config: dict, one_shot: bool = False) -> None:
     ]
 
     if one_shot:
-        LOGGER.info(f'Starting {len(channels)} channels in one-shot mode ...')
+        LOGGER.info(
+            f'Starting {len(channels)} channels in one-shot mode (end={end}) ...'
+        )
     else:
         LOGGER.info(f'Starting {len(channels)} channels in service mode ...')
 
     for channel in channels:
         if one_shot:
             try:
-                # Process the channel once (one-shot mode)
-                channel.process_once()
+                if end == 'tip':
+                    channel.process_once_at_stream()
+                else:
+                    channel.process_once()
             except Exception as exc:
                 LOGGER.exception(f'Processing failed for {channel.name}: {exc}')
         else:
@@ -70,12 +76,22 @@ def run_service(config: dict, one_shot: bool = False) -> None:
 @click.option(
     '--one-shot',
     is_flag=True,
-    help='Process each channel once with datetime.now() and exit',
+    help='Process each channel once and exit',
 )
-def main(config, one_shot):
+@click.option(
+    '--end',
+    type=click.Choice(['now', 'tip']),
+    default=None,
+    help='Window end for --one-shot: now (wall clock, default) or tip (latest stream valid_time)',
+)
+def main(config, one_shot, end):
+    if end is not None and not one_shot:
+        raise click.UsageError('--end requires --one-shot')
+    if end is None:
+        end = 'now'
     config_file_path = pathlib.Path(config).resolve(strict=True)
     config = pyrdp_commons.cli.setup_app(config_file=str(config_file_path), env_file=None)
-    run_service(config, one_shot=one_shot)
+    run_service(config, one_shot=one_shot, end=end)
 
 
 if __name__ == '__main__':
