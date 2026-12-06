@@ -263,7 +263,7 @@ def _embed_info(
         height_px: int,
     ) -> None:
     """Embed the info text into the template."""
-    info_text = config.info_text.replace('{address}', config.site_map[site_id])
+    info_text = config.info_text.replace('{site_label}', config.site_map[site_id])
     info_element = Title(
         slot_id='info',
         title=info_text,

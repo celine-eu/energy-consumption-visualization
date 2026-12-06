@@ -64,7 +64,7 @@ Ranking chart fields:
 - `chart_date_format`: strftime pattern for the x-axis (default `%Y-%m-%d`)
 - `chart_left_adjust`, `chart_right_adjust`, `chart_top_adjust`, `chart_bottom_adjust`: fractions passed to `subplots_adjust` (defaults `0.125`, `0.9`, `1.0`, `0.14`)
 - `ranking_scale`: multiplies the per-apartment series before the chart and the ranking table (default `1.0`). Use `1000` to show m³ as litres, and set `chart_unit` to match.
-- `info_text`, `info_font_size`, `info_color`: text for the optional `info` slot. `{address}` is replaced with the site label. Empty text draws nothing. The font weight is regular.
+- `info_text`, `info_font_size`, `info_color`: text for the optional `info` slot. `{site_label}` is replaced with the site label. Empty text draws nothing. The font weight is regular.
 
 Compare chart fields, on the main chart and on each `against` entry:
 
