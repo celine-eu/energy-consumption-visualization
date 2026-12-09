@@ -128,6 +128,7 @@ def make_compare_against_config(**overrides) -> CompareAgainstConfig:
         chart_autoscale_factor=None,
         chart_date_format='%Y-%m-%d',
         history_provider=HistoryProviderConfig(dp_name='outdoor_temp'),
+        compare_scale=1.0,
     )
     kwargs.update(overrides)
     return CompareAgainstConfig(**kwargs)
@@ -171,6 +172,7 @@ def make_compare_config(
         compare_against=[make_compare_against_config()],
         compare_font_size=12.0,
         template_path=template_path,
+        compare_scale=1.0,
     )
     kwargs.update(overrides)
     return CompareConfig(**kwargs)

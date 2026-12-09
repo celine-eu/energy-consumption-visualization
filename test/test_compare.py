@@ -1,4 +1,5 @@
 """Tests for compare series logic and SVG/PNG smoke render."""
+from dataclasses import replace
 from datetime import timedelta
 
 import matplotlib.pyplot as plt
@@ -66,7 +67,7 @@ def test_plot_series_uses_explicit_font_sizes_not_rcparams(compare_config, start
     )['outdoor_temp']
 
     font_size = compare_config.compare_font_size
-    tick_size = 0.62 * font_size
+    tick_size = 0.85 * font_size
     fig, ax = plt.subplots()
     with plt.rc_context({
         'font.size': 99,
@@ -102,6 +103,13 @@ def test_build_measurement_series_resamples(compare_config, start_time):
     assert list(series.values) == pytest.approx([1.0, 2.0, 3.0])
 
 
+def test_build_measurement_series_applies_compare_scale(compare_config, start_time):
+    compare_config = replace(compare_config, compare_scale=1000.0)
+    samples = make_samples(start_time, [1.0, 2.0, 3.0], step=timedelta(hours=1))
+    series = _build_measurement_series('heat', 'site_a', samples, compare_config)
+    assert list(series.values) == pytest.approx([1000.0, 2000.0, 3000.0])
+
+
 def test_build_extra_series_keyed_by_dp_name(compare_config, start_time):
     extra_configs = {a.history_provider.dp_name: a for a in compare_config.compare_against}
     histories = {
@@ -118,6 +126,19 @@ def test_build_extra_series_keyed_by_dp_name(compare_config, start_time):
     )
     assert set(series) == {'outdoor_temp'}
     assert list(series['outdoor_temp'].values) == pytest.approx([5.0, 6.0])
+
+
+def test_build_extra_series_applies_compare_scale(compare_config, start_time):
+    against = replace(compare_config.compare_against[0], compare_scale=1000.0)
+    extra_configs = {against.history_provider.dp_name: against}
+    target_index = pd.DatetimeIndex([start_time, start_time + timedelta(hours=1)])
+    series = _build_extra_series(
+        {'outdoor_temp': make_samples(start_time, [5.0, 6.0])},
+        extra_configs,
+        target_index=target_index,
+        bin_width=compare_config.chart_resample_bin_width,
+    )
+    assert list(series['outdoor_temp'].values) == pytest.approx([5000.0, 6000.0])
 
 
 def test_build_extra_series_aligns_to_main_index(compare_config, start_time):

@@ -69,6 +69,7 @@ Ranking chart fields:
 Compare chart fields, on the main chart and on each `against` entry:
 
 - `chart_date_format` and the same four margin fields (`chart_top_adjust` and `chart_bottom_adjust` default to `0.87` and `0.14`)
+- `compare_scale`: multiplies that chart's resampled series (default `1.0`). The main chart and each `against` entry have their own factor. Use `1000` to show m³ as litres, and set `chart_unit` to match.
 - `chart_autoscale_factor`: when set and non-zero, the y limits are `(1 - factor) * y_min` and `(1 + factor) * y_max`. Unset keeps Matplotlib's autoscaling.
 
 Colors are names from [`energy_consumption_visualization/render/colors.py`](energy_consumption_visualization/render/colors.py) (`deep teal`, `golden amber`, `terracotta`, etc.).

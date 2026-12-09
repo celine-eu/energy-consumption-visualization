@@ -126,6 +126,8 @@ def test_load_channel_configs_production_shape():
     assert config.ranking_config.info_font_size == 18
     assert config.ranking_config.info_color == '#0d1720'
     assert config.ranking_config.ranking_scale == 1.0
+    assert config.compare_config.compare_scale == 1.0
+    assert config.compare_config.compare_against[0].compare_scale == 1.0
 
 
 def test_history_provider_retry_from_config():
@@ -253,6 +255,19 @@ def test_ranking_scale_override():
     config = ChannelConfig.load_channel_configs({'heat': entry})[0]
     assert config.ranking_config is not None
     assert config.ranking_config.ranking_scale == 1000
+
+
+def test_compare_scale_override():
+    entry = _channel_entry(TEMPLATE_SVG)
+    entry['compare'] = _compare_dict(
+        TEMPLATE_SVG,
+        compare_scale=1000,
+        against=[_compare_against_dict(compare_scale=10)],
+    )
+    config = ChannelConfig.load_channel_configs({'heat': entry})[0]
+    assert config.compare_config is not None
+    assert config.compare_config.compare_scale == 1000
+    assert config.compare_config.compare_against[0].compare_scale == 10
 
 
 def test_compare_against_ignores_resample_bin_width():

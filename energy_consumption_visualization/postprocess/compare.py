@@ -91,6 +91,7 @@ def _build_measurement_series(
 
     # Convert the samples to a pandas series
     series = _samples_to_series(samples, config, config.chart_resample_bin_width)
+    series = series * config.compare_scale
     series.rename(measurement, inplace=True)
     return series
 
@@ -121,6 +122,7 @@ def _build_extra_series(
         series[name] = _samples_to_series(
             samples, extra_configs[name], bin_width, target_index=target_index,
         )
+        series[name] = series[name] * extra_configs[name].compare_scale
         series[name].rename(name, inplace=True)
     return series
 

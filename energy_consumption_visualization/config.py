@@ -157,6 +157,7 @@ class RankingConfig(TitleConfig, ChartConfig, OutputConfig):
 @dataclasses.dataclass(frozen=True)
 class CompareAgainstConfig(ChartConfig):
     history_provider: HistoryProviderConfig
+    compare_scale: float
 
     @staticmethod
     def load(
@@ -186,6 +187,7 @@ class CompareAgainstConfig(ChartConfig):
                 chart_autoscale_factor=compare_against_config.get('chart_autoscale_factor'),
                 chart_date_format=compare_against_config.get('chart_date_format', '%Y-%m-%d'),
                 history_provider=HistoryProviderConfig(**compare_against_config['history_provider']),
+                compare_scale=float(compare_against_config.get('compare_scale', 1.0)),
             )
         except KeyError as exc:
             raise RuntimeError(f'Missing compare against config field: {exc}') from exc
@@ -199,6 +201,7 @@ class CompareConfig(TitleConfig, ChartConfig, OutputConfig):
     compare_against: list[CompareAgainstConfig]
     compare_font_size: float
     template_path: pathlib.Path
+    compare_scale: float
 
     @staticmethod
     def load(
@@ -250,6 +253,7 @@ class CompareConfig(TitleConfig, ChartConfig, OutputConfig):
                 output_path=get_as_list(compare_config.get('output_path', '{date}/{site_id}')),
                 output_file_name=compare_config.get('output_file_name', '{measurement}-compare.{ext}'),
                 output_date_format=compare_config.get('output_date_format', '%Y%m%d-%H%M'),
+                compare_scale=float(compare_config.get('compare_scale', 1.0)),
             )
         except KeyError as exc:
             raise RuntimeError(f'Missing compare config field: {exc}') from exc
