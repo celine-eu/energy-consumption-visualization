@@ -136,6 +136,16 @@ def _to_mpl_dates(
     return mdates.date2num(index.tz_convert(tz) + bin_shift)
 
 
+def _minus_width_points(tick_size: float, dpi: float) -> float:
+    """Rendered width of Matplotlib's unicode minus at the tick label size, in points."""
+    fig = plt.figure(dpi=dpi)
+    fig.canvas.draw()
+    text = fig.text(0.0, 0.0, '\u2212', fontsize=tick_size)
+    width_px = float(text.get_window_extent(fig.canvas.get_renderer()).width)
+    plt.close(fig)
+    return width_px * 72.0 / dpi
+
+
 def _plot_series(
         ax: plt.Axes,
         fig: plt.Figure,
@@ -154,6 +164,12 @@ def _plot_series(
     # Convert the site series and median index to matplotlib dates
     sts = _to_mpl_dates(pd.DatetimeIndex(series.index), config.chart_time_zone, bin_shift)
 
+    # Negative tick labels are wider by the minus sign, which pushes the y title left.
+    tick_size = 0.85 * font_size
+    labelpad = 15.0
+    if np.nanmin(series.to_numpy(dtype=float)) < 0:
+        labelpad = 15.0 - _minus_width_points(tick_size, fig.dpi)
+
     # Plot the series
     ax.bar(
         sts, series.values,
@@ -164,14 +180,13 @@ def _plot_series(
     )
 
     # Apply plot style specific to this plot
-    tick_size = 0.85 * font_size
     fig.autofmt_xdate(rotation=45)
     ax.xaxis.set_major_locator(mdates.DayLocator())
     ax.xaxis.set_major_formatter(mdates.DateFormatter(config.chart_date_format))
     ax.set_ylabel(
         f'{config.chart_label.replace(r'\n', ' ')} / {config.chart_unit}',
         fontsize=font_size,
-        labelpad=15,
+        labelpad=labelpad,
     )
     fig.subplots_adjust(
         top=config.chart_top_adjust,
@@ -189,9 +204,23 @@ def _plot_series(
         y_min = float(np.nanmin(series.values))
         y_max = float(np.nanmax(series.values))
         if np.isfinite(y_min) and np.isfinite(y_max):
-            bf = 1. - config.chart_autoscale_factor
-            tf = 1. + config.chart_autoscale_factor
-            ax.set_ylim(bottom=bf * y_min, top=tf * y_max)
+            # Get the autoscale factor from the config.
+            factor = config.chart_autoscale_factor
+
+            # Compute autoscale factor for bottom.
+            if y_min >= 0: # Positive minimum: scale up
+                bottom = (1. - factor) * y_min
+            else: # Negative minimum: scale down
+                bottom = (1. + factor) * y_min
+
+            # Compute autoscale factor for top.
+            if y_max > 0: # Positive maximum: scale up
+                top = (1. + factor) * y_max
+            else: # Negative maximum: keep at zero
+                top = 0.0
+
+            # Set the y limits.
+            ax.set_ylim(bottom=bottom, top=top)
 
     if config.chart_title:
         fig.suptitle(

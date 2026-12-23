@@ -91,6 +91,79 @@ def test_plot_series_uses_explicit_font_sizes_not_rcparams(compare_config, start
     plt.close(fig)
 
 
+def test_plot_series_negative_values_keep_ylabel_from_shifting_left(compare_config, start_time):
+    font_size = compare_config.compare_font_size
+    tick_size = 0.85 * font_size
+    dpi = compare_config.chart_dpi
+    measure = plt.figure(dpi=dpi)
+    measure.canvas.draw()
+    minus_width = float(
+        measure.text(0.0, 0.0, '\u2212', fontsize=tick_size)
+        .get_window_extent(measure.canvas.get_renderer())
+        .width
+    ) * 72.0 / dpi
+    plt.close(measure)
+    index = pd.date_range(start_time, periods=4, freq='h')
+    positive = pd.Series([1.0, 2.0, 3.0, 4.0], index=index)
+    negative = pd.Series([-1.0, -2.0, -3.0, -4.0], index=index)
+
+    fig_pos, ax_pos = plt.subplots(figsize=(6.0, 4.0), dpi=compare_config.chart_dpi)
+    fig_neg, ax_neg = plt.subplots(figsize=(6.0, 4.0), dpi=compare_config.chart_dpi)
+    _plot_series(
+        ax_pos, fig_pos, positive, compare_config, compare_config.chart_resample_bin_width,
+        font_size,
+    )
+    _plot_series(
+        ax_neg, fig_neg, negative, compare_config, compare_config.chart_resample_bin_width,
+        font_size,
+    )
+    fig_pos.canvas.draw()
+    fig_neg.canvas.draw()
+
+    renderer_pos = fig_pos.canvas.get_renderer()
+    renderer_neg = fig_neg.canvas.get_renderer()
+    positive_x = ax_pos.yaxis.label.get_window_extent(renderer_pos).x0
+    negative_x = ax_neg.yaxis.label.get_window_extent(renderer_neg).x0
+
+    assert ax_pos.yaxis.labelpad == pytest.approx(15.0)
+    assert ax_neg.yaxis.labelpad == pytest.approx(15.0 - minus_width)
+    assert negative_x >= positive_x - 1.0
+    plt.close(fig_pos)
+    plt.close(fig_neg)
+
+
+def test_plot_series_autoscale_keeps_zero_for_all_negative_values(compare_config, start_time):
+    config = replace(compare_config, chart_autoscale_factor=0.2)
+    index = pd.date_range(start_time, periods=2, freq='h')
+    series = pd.Series([-2.0, -0.5], index=index)
+    fig, ax = plt.subplots()
+    _plot_series(
+        ax, fig, series, config, config.chart_resample_bin_width, config.compare_font_size,
+    )
+    bottom, top = ax.get_ylim()
+    plt.close(fig)
+
+    assert bottom == pytest.approx(-2.4)
+    assert top == pytest.approx(0.0)
+    assert bottom <= -2.0
+    assert top >= 0.0
+
+
+def test_plot_series_autoscale_keeps_positive_limits(compare_config, start_time):
+    config = replace(compare_config, chart_autoscale_factor=0.2)
+    index = pd.date_range(start_time, periods=2, freq='h')
+    series = pd.Series([1.0, 2.0], index=index)
+    fig, ax = plt.subplots()
+    _plot_series(
+        ax, fig, series, config, config.chart_resample_bin_width, config.compare_font_size,
+    )
+    bottom, top = ax.get_ylim()
+    plt.close(fig)
+
+    assert bottom == pytest.approx(0.8)
+    assert top == pytest.approx(2.4)
+
+
 def test_build_measurement_series_empty_samples(compare_config, start_time):
     series = _build_measurement_series('heat', 'site_a', [], compare_config)
     assert isinstance(series, pd.Series)
